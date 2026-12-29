@@ -3,9 +3,9 @@ name: T5 S3 Firmware veroeffentlichen
 # FORK CHANGE: new file of the T5 S3 port, and live: the only way it releases.
 #
 # Builds the LilyGo T5 S3 firmware from the t5s3-pro branch whenever its version
-# ([t5s3] in platformio.ini) changes, and stores it as a DRAFT release. Devices
-# never see a draft: publishing it on the Releases page is the manual step that
-# makes it the latest release, which is where the device's updater looks.
+# ([t5s3] in platformio.ini) changes, and publishes it as this repository's
+# latest release, which is where the device's updater looks. Raising the version
+# is therefore what ships it; a push that leaves the version alone ships nothing.
 on:
   push:
     branches: [t5s3-pro]
@@ -73,7 +73,7 @@ jobs:
         if: steps.version.outputs.build == 'true'
         run: pio run -e "$PIO_ENV"
 
-      - name: Check the image and store the draft
+      - name: Check the image and publish
         if: steps.version.outputs.build == 'true'
         run: |
           set -euo pipefail
@@ -92,4 +92,4 @@ jobs:
             gh release delete "v$VERSION" -R "$GITHUB_REPOSITORY" --yes
           fi
           gh release create "v$VERSION" out/firmware-lilygo.bin out/crossplay-t5s3-full.bin \
-            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "T5 S3 $VERSION" --notes-file notes.md --draft
+            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "T5 S3 $VERSION" --notes-file notes.md --latest
