@@ -1,0 +1,78 @@
+name: T5 S3 Firmware veroeffentlichen
+
+# FORK CHANGE: new file of the T5 S3 port, and live: the only way it releases.
+#
+# Builds the LilyGo T5 S3 firmware from the t5s3-pro branch and publishes it as
+# this repository's latest release, which is where the device's updater looks.
+# Only ever started by hand (Actions > this workflow > Run workflow). The
+# version comes from [t5s3] in platformio.ini on t5s3-pro.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: t5s3-release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PIO_ENV: gh_release_lilygo_t5s3
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: t5s3-pro
+          submodules: recursive
+
+      - name: Read the version and refuse to publish it twice
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c "import configparser; c = configparser.RawConfigParser(strict=False); c.read('platformio.ini'); print(c['t5s3']['version'])")"
+          echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Version $VERSION ist schon veroeffentlicht."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      # Same toolchain setup as release.yml.
+      - name: Install PlatformIO Core
+        run: |
+          uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+          uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
+            "rich-click>=1.8.6" "zopfli>=0.2.2" "intelhex>=2.3.0" "rich>=14.0.0" "urllib3<2" \
+            "cryptography>=45.0.3" "certifi>=2025.8.3" "ecdsa>=0.19.1" "bitstring>=4.3.1" \
+            "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
+
+      - name: Build
+        run: pio run -e "$PIO_ENV"
+
+      - name: Check the image and publish
+        run: |
+          set -euo pipefail
+          BUILD=".pio/build/$PIO_ENV"
+          grep -qaF "$VERSION" "$BUILD/firmware.bin"
+          mkdir -p out
+          cp "$BUILD/firmware.bin" out/firmware-lilygo.bin
+          cp "$BUILD/firmware.factory.bin" out/crossplay-t5s3-full.bin
+          printf '%s\n' \
+            "Firmware für LilyGo T5 E-Paper S3 Pro und Pro Lite (H752-01)." "" \
+            "- \`firmware-lilygo.bin\`: Online-Update und SD-Karte" \
+            "- \`crossplay-t5s3-full.bin\`: Erstinstallation per USB ab Adresse 0x0" "" \
+            "Basiert auf ma-r-s/crossplay und dem T5-Port von Kpez16." > notes.md
+          gh release create "v$VERSION" out/firmware-lilygo.bin out/crossplay-t5s3-full.bin \
+            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "T5 S3 $VERSION" --notes-file notes.md --latest
