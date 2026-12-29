@@ -735,18 +735,6 @@ void setupDisplayAndFonts(bool seamless = false) {
 
 void setup() {
   BoardConfig::holdPowerRails();
-#if T5S3_LIGHT_TEST
-  // Plain GPIO, before anything else owns the pin: three blinks mean the light
-  // hardware works and the fault is in what drives it later.
-  gpio_hold_dis(GPIO_NUM_11);
-  pinMode(11, OUTPUT);
-  for (int i = 0; i < 3; ++i) {
-    digitalWrite(11, HIGH);
-    delay(700);
-    digitalWrite(11, LOW);
-    delay(400);
-  }
-#endif
 
 #ifdef ENABLE_SERIAL_LOG
 #ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL

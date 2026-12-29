@@ -1,9 +1,5 @@
 #include "AboutActivity.h"
 
-#if T5S3_LIGHT_TEST
-#include <driver/gpio.h>
-#include <soc/gpio_periph.h>
-#endif
 #include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -168,22 +164,7 @@ void AboutActivity::onEnter() {
   rowValues_[ITEM_RESOLUTION] = buf;
   const char* touch = touchControllerName(BoardConfig::ACTIVE.touch.controller);
   rowValues_[ITEM_TOUCH] = touch ? touch : "No";
-#if T5S3_LIGHT_TEST
-  {
-    // How much of the time the pad is really high.
-    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[11]);
-    int high = 0;
-    for (int i = 0; i < 4000; ++i) {
-      high += gpio_get_level(GPIO_NUM_11);
-      delayMicroseconds(5);
-    }
-    snprintf(buf, sizeof(buf), "%s %u%% Pin %d%%", Frontlight.isOn() ? "AN" : "AUS",
-             static_cast<unsigned>(Frontlight.brightness()), high / 40);
-    rowValues_[ITEM_FRONTLIGHT] = buf;
-  }
-#else
   rowValues_[ITEM_FRONTLIGHT] = Frontlight.present() ? "Yes" : "No";
-#endif
   rowValues_[ITEM_RTC] = halClock.isAvailable() ? "Yes" : "No";
   rowValues_[ITEM_IMU] = halTiltSensor.isAvailable() ? "Yes" : "No";
   uint8_t mac[6] = {0};
