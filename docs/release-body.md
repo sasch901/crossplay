@@ -1,8 +1,7 @@
 [Install it](https://crossplay.ma-r-s.com/#get) · [which file, and by hand](https://github.com/ma-r-s/crossplay/blob/xteink/docs/install.md) · [earlier releases](https://github.com/ma-r-s/crossplay/blob/xteink/docs/release-notes.md)
 
-### What is new in 0.1.0
+### What is new in 1.16.8
 
-- First release for the LilyGo T5 E-Paper S3 Pro Lite
-- Built on CrossPlay 1.14.2
-- Fixes the board profile that drove GPIO2, the real-time clock's interrupt line, as a power latch
+- xkcd: long titles and hover text are shown whole, and the front screen always names the newest comic. Thanks, jkusa-jr
+- EEGO A4: blacks in games no longer fade while the screen sits still. Thanks, fedede
 

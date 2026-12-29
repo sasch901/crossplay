@@ -3,6 +3,9 @@
 .DS_Store
 .vscode
 .zed
+.codex
+.artifacts
+.impeccable
 open-x4-sdk
 fs_
 fs_*/
@@ -105,6 +108,7 @@ site/wikipedia/mock/shards/
 # make the NEXT ship.sh die at its own preflight until somebody cleared it.
 dist/
 .pio/
+.pio-cache/
 
 # pio device monitor session logs (log2file filter in platformio.ini) and
 # build output captured to a file. Machine-local, never part of a commit.
