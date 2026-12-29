@@ -90,6 +90,11 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     firmwareSize = parser.getFirmwareSize();
     break;
   }
+#if FREEINK_DEVICE_LILYGO
+  // GitHub answers releases/latest with 404 while a repository has no release
+  // yet. That is "nothing newer", not a failed check.
+  if (!fetched && HttpDownloader::lastStatus() == 404) return NO_UPDATE;
+#endif
   if (!fetched) {
     LOG_ERR("OTA", "Release check fetch failed");
     return HTTP_ERROR;
