@@ -2,11 +2,16 @@ name: T5 S3 Firmware veroeffentlichen
 
 # FORK CHANGE: new file of the T5 S3 port, and live: the only way it releases.
 #
-# Builds the LilyGo T5 S3 firmware from the t5s3-pro branch and publishes it as
-# this repository's latest release, which is where the device's updater looks.
-# Only ever started by hand (Actions > this workflow > Run workflow). The
-# version comes from [t5s3] in platformio.ini on t5s3-pro.
+# Builds the LilyGo T5 S3 firmware from the t5s3-pro branch whenever its version
+# ([t5s3] in platformio.ini) changes, and stores it as a DRAFT release. Devices
+# never see a draft: publishing it on the Releases page is the manual step that
+# makes it the latest release, which is where the device's updater looks.
 on:
+  push:
+    branches: [t5s3-pro]
+    paths:
+      - platformio.ini
+      - .github/workflows/t5s3-release.yml
   workflow_dispatch:
 
 permissions:
@@ -28,29 +33,35 @@ jobs:
           ref: t5s3-pro
           submodules: recursive
 
-      - name: Read the version and refuse to publish it twice
+      - name: Read the version and skip one that is already published
+        id: version
         run: |
           set -euo pipefail
           VERSION="$(python3 -c "import configparser; c = configparser.RawConfigParser(strict=False); c.read('platformio.ini'); print(c['t5s3']['version'])")"
           echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Version $VERSION ist schon veroeffentlicht."
-            exit 1
+          DRAFT="$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$DRAFT" = false ]; then
+            echo "::notice::Version $VERSION ist schon veroeffentlicht, nichts zu bauen."
+            exit 0
           fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v6
+        if: steps.version.outputs.build == 'true'
         with:
           python-version: '3.13'
 
       - name: Install uv
+        if: steps.version.outputs.build == 'true'
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: false
 
       # Same toolchain setup as release.yml.
       - name: Install PlatformIO Core
+        if: steps.version.outputs.build == 'true'
         run: |
           uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
           uv pip install --system -U "littlefs-python>=0.16.0" "fatfs-ng>=0.1.14" "pyyaml>=6.0.2" \
@@ -59,9 +70,11 @@ jobs:
             "reedsolo>=1.5.3,<1.8" "esp-idf-size>=2.0.0" "esp-coredump>=1.14.0"
 
       - name: Build
+        if: steps.version.outputs.build == 'true'
         run: pio run -e "$PIO_ENV"
 
-      - name: Check the image and publish
+      - name: Check the image and store the draft
+        if: steps.version.outputs.build == 'true'
         run: |
           set -euo pipefail
           BUILD=".pio/build/$PIO_ENV"
@@ -74,5 +87,9 @@ jobs:
             "- \`firmware-lilygo.bin\`: Online-Update und SD-Karte" \
             "- \`crossplay-t5s3-full.bin\`: Erstinstallation per USB ab Adresse 0x0" "" \
             "Basiert auf ma-r-s/crossplay und dem T5-Port von Kpez16." > notes.md
+          # A draft left by an earlier run of the same version is replaced.
+          if [ "$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)" = true ]; then
+            gh release delete "v$VERSION" -R "$GITHUB_REPOSITORY" --yes
+          fi
           gh release create "v$VERSION" out/firmware-lilygo.bin out/crossplay-t5s3-full.bin \
-            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "T5 S3 $VERSION" --notes-file notes.md --latest
+            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "T5 S3 $VERSION" --notes-file notes.md --draft
