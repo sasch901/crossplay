@@ -45,6 +45,9 @@ class HalStorage::StorageLock {
   ~StorageLock() { xSemaphoreGiveRecursive(HalStorage::getInstance().storageMutex); }
 };
 
+void HalStorage::lockBus() { xSemaphoreTakeRecursive(storageMutex, portMAX_DELAY); }
+void HalStorage::unlockBus() { xSemaphoreGiveRecursive(storageMutex); }
+
 void HalStorage::prepareForDeepSleep() {
   StorageLock lock;
   SDCard.shutdown();

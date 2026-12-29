@@ -176,6 +176,15 @@ def main(env):
         marker="freeBytes",
     )
 
+    # lib/hal's bus lock is for a radio on the card's SPI bus. A host has no bus.
+    patch(
+        src / "HalStorage.h",
+        "  static HalStorage &getInstance() { return instance; }",
+        "  void lockBus() {}\n  void unlockBus() {}\n\n  static HalStorage &getInstance() { return instance; }",
+        "HalStorage::lockBus/unlockBus (no bus on a host)",
+        marker="lockBus",
+    )
+
     # The 2026-09-04 upstream sync brought USB Drive (mass storage) in: lib/hal
     # gained prepareForDeepSleep(), beginUsbDrive(), disconnectUsbDriveHost(),
     # endUsbDrive() and usbDriveState(), plus the UsbDriveState enum they answer
@@ -460,7 +469,7 @@ def main(env):
         "  const char *begin() const { return s.c_str(); }\n"
         "  const char *end() const { return s.c_str() + s.length(); }",
         "String::begin/end (range-for)",
-        marker="const char *begin() const",
+        marker="begin() const",
     )
     # lib/TrustedTime sets the clock with settimeofday(); the ESP32 Arduino core
     # reaches <sys/time.h> through Arduino.h, the simulator's does not.

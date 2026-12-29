@@ -25,6 +25,9 @@ notice and permission notice in all copies, and the icons are rasterised into
 bitmaps at build time, so this entry is how that notice reaches a flashed
 device.
 
+**RadioLib**, MIT, Copyright (c) 2018 Jan Gromeš, from
+[jgromes/RadioLib](https://github.com/jgromes/RadioLib). Drives the LoRa radio in the LilyGo T5 S3 Pro build only.
+
 **Noto Sans Symbols 2**, SIL Open Font License 1.1. The Solitaire suit glyphs
 are drawn from it. Full text at `src/apps_local/solitaire/art/OFL.txt`, with the
 derivation documented in `src/apps_local/solitaire/art/README.md`.

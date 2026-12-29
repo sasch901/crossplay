@@ -23,6 +23,9 @@ if len(sys.argv) < 2:
 
 root = pathlib.Path(sys.argv[1])
 shelf = (root / "src/apps_local/Shelf.cpp").read_text()
+# An app only one board's hardware can run is not on every shelf, so the site,
+# which shows what every device has, does not list it.
+shelf = re.sub(r"\n#if CROSSPLAY_HAS_\w+\n.*?\n#endif", "", shelf, flags=re.S)
 
 
 def titles(table):

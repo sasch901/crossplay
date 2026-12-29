@@ -28,6 +28,7 @@
 #include "instapaper/InstapaperActivity.h"
 #include "jaipur/JaipurActivity.h"
 #include "knucklebones/KnucklebonesActivity.h"
+#include "mesh/MeshActivity.h"
 #include "minesweeper/MinesweeperActivity.h"
 #include "murdle/MurdleActivity.h"
 #include "notes/NotesActivity.h"
@@ -113,6 +114,9 @@ constexpr shelf::Item kApps[] = {
     {"POMODORO", &icon_pomodoro_32, &PomodoroActivity::create},
     {"SIGN", &icon_sign_32, &SignActivity::create},
     {"SKETCHPAD", &icon_sketchpad_32, &SketchActivity::create},
+#if CROSSPLAY_HAS_MESH
+    {"MESH", &icon_mesh_32, &MeshActivity::create},
+#endif
 };
 
 // The two rows Home grows, in reading order. Titles are Title Case because

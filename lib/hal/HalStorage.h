@@ -102,6 +102,11 @@ class HalStorage {
   bool openFileForUpdate(const char* moduleName, const char* path, HalFile& file);
   bool removeDir(const char* path);
 
+  // For another device on the card's SPI bus (HalLora). Recursive, and held for
+  // as short a time as the transfer needs: every file call waits on it.
+  void lockBus();
+  void unlockBus();
+
   static HalStorage& getInstance() { return instance; }
 
   class StorageLock;  // private class, used internally

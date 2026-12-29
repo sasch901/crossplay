@@ -97,6 +97,9 @@ the import lands a real pack instead of failing on an unreachable host.
 | **Sign** | A sign for your desk or door: BUSY, MEETING, ON CALL, OPEN TO TALK, AWAY, a BACK AT time, or your own words, full screen, turnable to landscape, and stamped with when you put it up. It stays on the screen while the device sleeps when the sleep screen is Quick Resume. |
 | **Sketchpad** | A freehand drawing pad with three pen and eraser sizes, undo and redo, and a thumbnail gallery of 1-bit BMP sketches kept in `/sketches/` on the card. |
 
+The LilyGo T5 S3 Pro also has **Mesh**, which reads the public Meshtastic channel (LongFast, EU 868) over its LoRa
+radio: messages with their sender, and the nodes in range. It only receives, and only while it is open.
+
 Don't want all of them? Tap GAMES or APPS at the top of the list on your device and
 untick what you don't play.
 

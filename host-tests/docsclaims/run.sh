@@ -77,6 +77,9 @@ def key(title):
 # measured against it.
 # ---------------------------------------------------------------------------
 shelf = read("src/apps_local/Shelf.cpp")
+# An app only one board's hardware can run is not on every shelf, so the counts
+# and tables here do not carry it. The README names it below the table.
+shelf = re.sub(r"\n#if CROSSPLAY_HAS_\w+\n.*?\n#endif", "", shelf, flags=re.S)
 
 
 def shelf_table(name):
