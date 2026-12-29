@@ -1496,6 +1496,11 @@ void InstapaperActivity::displayReaderPage(fui::DrawTarget& target, const fui::R
     constexpr size_t kHeadroom = 60000;
     constexpr size_t kMaxBlockReserve = 16 * 1024;
     const auto fits = [planeBytes] {
+#if FREEINK_DEVICE_LILYGO
+      // Planes this large come from the 8 MB PSRAM (malloc's internal limit is
+      // 4 KB), so the internal heap must not decide whether they can overlap.
+      if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= 2 * planeBytes) return true;
+#endif
       return ESP.getFreeHeap() >= planeBytes + kHeadroom && ESP.getMaxAllocHeap() >= planeBytes + kMaxBlockReserve;
     };
     auto lsbBuf = (overlapRefresh && fits()) ? makeUniqueNoThrow<uint8_t[]>(planeBytes) : nullptr;

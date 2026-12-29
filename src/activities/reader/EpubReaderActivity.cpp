@@ -1,5 +1,8 @@
 #include "EpubReaderActivity.h"
 
+#if FREEINK_DEVICE_LILYGO
+#include <esp_heap_caps.h>
+#endif
 #include <BlePageTurner.h>
 #include <Epub/Page.h>
 #include <Epub/blocks/TextBlock.h>
@@ -2273,6 +2276,11 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     constexpr size_t PLANE_BUF_HEADROOM = 60000;
     constexpr size_t PLANE_BUF_MAX_ALLOC_RESERVE = 16 * 1024;
     const auto planeBufFits = [planeBytes] {
+#if FREEINK_DEVICE_LILYGO
+      // Planes this large come from the 8 MB PSRAM (malloc's internal limit is
+      // 4 KB), so the internal heap must not decide whether they can overlap.
+      if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= 2 * planeBytes) return true;
+#endif
       return ESP.getFreeHeap() >= planeBytes + PLANE_BUF_HEADROOM &&
              ESP.getMaxAllocHeap() >= planeBytes + PLANE_BUF_MAX_ALLOC_RESERVE;
     };
