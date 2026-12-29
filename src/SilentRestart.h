@@ -26,3 +26,9 @@ void restartToHomeAfterStorageHandoff();
 // Same handoff reboot, landing in the shelf app that was open (the title the
 // shelf recorded when it opened it), or on Home if nothing was.
 void restartToAppAfterStorageHandoff();
+
+#if FREEINK_DEVICE_LILYGO
+// Switches the device off once the current screen's loop() has returned. Only
+// its PWR button or a USB cable turns it back on.
+void requestPowerOff();
+#endif

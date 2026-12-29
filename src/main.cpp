@@ -1,4 +1,7 @@
 #include <Arduino.h>
+#if FREEINK_DEVICE_LILYGO
+#include <BatteryMonitor.h>
+#endif
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <Epub.h>
@@ -318,6 +321,11 @@ void restartToAppAfterStorageHandoff() {
   ESP.restart();
 }
 
+#if FREEINK_DEVICE_LILYGO
+static bool powerOffRequested = false;
+void requestPowerOff() { powerOffRequested = true; }
+#endif
+
 void toggleFrontlight() {
   if (!Frontlight.present()) return;
   const bool lightOn = !Frontlight.isOn();
@@ -592,7 +600,10 @@ static bool holdSleepWhileUsbPowered() {
 // `unattended` says the device woke itself and nobody ever saw a UI: it
 // repaints the sleep screen and re-arms, and touches no state that belongs
 // to the user's own sleep. See the block at the top.
-void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
+//
+// `powerOff` cuts the battery off at the end instead (LilyGo T5 S3 only) and
+// arms no alarm; if that fails the device sleeps normally.
+void enterDeepSleep(bool fromTimeout = false, bool unattended = false, [[maybe_unused]] bool powerOff = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
 
   // Sleep may end in a power-off (battery death, latch); persist the clock
@@ -646,7 +657,7 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   // state, and the only one that looks like a working device from across a
   // kitchen.
   bool liveRepaintNeeded = false;
-  const uint32_t liveTimerSeconds = live::engine::onSleep(liveRepaintNeeded);
+  const uint32_t liveTimerSeconds = powerOff ? 0 : live::engine::onSleep(liveRepaintNeeded);
   if (liveRepaintNeeded) {
     LOG_INF("MAIN", "Live brought a new message; repainting the sleep screen");
     activityManager.goToSleep(fromTimeout);
@@ -681,6 +692,15 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   display.deepSleep();
   powerprobe::beforeSleep();
   Storage.prepareForDeepSleep();
+#if FREEINK_DEVICE_LILYGO
+  if (powerOff) {
+    Frontlight.setOn(false);
+    LOG_INF("MAIN", "Powering off");
+    // The PMIC answers before the rail falls, so give it time to.
+    if (BatteryMonitor::enterShipMode()) delay(1000);
+    LOG_ERR("MAIN", "Still running after power-off; sleeping instead");
+  }
+#endif
   LOG_DBG("MAIN", "Entering deep sleep");
 
   // Live's number wins over the build-time one when Live has an opinion. The
@@ -1553,6 +1573,13 @@ void loop() {
   const unsigned long activityStartTime = millis();
   activityManager.loop();
   const unsigned long activityDuration = millis() - activityStartTime;
+#if FREEINK_DEVICE_LILYGO
+  if (powerOffRequested) {
+    powerOffRequested = false;
+    enterDeepSleep(/*fromTimeout=*/false, /*unattended=*/false, /*powerOff=*/true);
+    return;
+  }
+#endif
 
   const unsigned long loopDuration = millis() - loopStartTime;
   if (loopDuration > maxLoopDuration) {

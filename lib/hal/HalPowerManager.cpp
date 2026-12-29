@@ -11,7 +11,7 @@
 
 #include "HalGPIO.h"
 
-#if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO
+#if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO || FREEINK_DEVICE_LILYGO
 #include <HalFrontlight.h>
 #endif
 
@@ -87,6 +87,11 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   // The frontlight driver and touch share I2C; turn the light off before touch
   // releases the bus. On Picco this also puts the TMA525C to sleep.
   Frontlight.setOn(false);
+  gpio.prepareForDeepSleep();
+#elif FREEINK_DEVICE_LILYGO
+  // Neither has a switched rail: a floating light pin could leave the boost
+  // converter on, and the touch controller would keep scanning.
+  Frontlight.prepareForDeepSleep();
   gpio.prepareForDeepSleep();
 #endif
 #ifdef ENABLE_SERIAL_LOG

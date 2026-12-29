@@ -56,3 +56,9 @@ void HalFrontlight::setOn(const bool on) {
   lit = on;
   manager.setBrightness(lit ? lastBrightness : 0);
 }
+
+void HalFrontlight::prepareForDeepSleep() {
+  if (!manager.present()) return;
+  lit = false;
+  manager.prepareForDeepSleep();
+}

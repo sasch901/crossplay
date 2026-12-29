@@ -139,6 +139,7 @@ void HalGPIO::begin() {
   // T5S3 IO48 key sits behind the PCA9535 expander. Mirrors BoardT5S3::begin(), which also
   // re-inits I2C/SPI and is unsafe to call here. inputMgr.begin() has started Wire.
   if (BoardConfig::ACTIVE.board == BoardConfig::Board::LilyGoT5S3) {
+    BoardT5S3::disableGpsLora();
     BoardT5S3::setPca9535PinMode(PCA9535_IO12_BUTTON, INPUT);
     InputManager::setButtonHook(
         []() -> uint8_t { return BoardT5S3::readButton() ? static_cast<uint8_t>(1U << InputManager::BTN_DOWN) : 0; });

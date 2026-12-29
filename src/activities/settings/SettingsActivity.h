@@ -37,6 +37,7 @@ enum class SettingAction {
   ControlsSide,
   ControlsTouch,
   About,
+  PowerOff,
 };
 
 struct SettingInfo {

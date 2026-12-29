@@ -36,6 +36,7 @@
 #include "StatusBarSettingsActivity.h"
 #include "TextSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -222,6 +223,9 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
   }
   addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);
+#if FREEINK_DEVICE_LILYGO
+  addAction(SettingsSection::General, StrId::STR_POWER_OFF, SettingAction::PowerOff);
+#endif
   // The fork's own rows go last, under every upstream row, so a reader looking
   // for a CrossPoint setting never scrolls past one of ours to reach it.
   // host-tests/settingsorder/ holds the line. See LOCAL_SCOPE.md.
@@ -552,6 +556,28 @@ void SettingsActivity::toggleSelectedSetting() {
           LOG_ERR("SETTINGS", "OOM: AboutActivity");
         }
         break;
+      case SettingAction::PowerOff: {
+#if FREEINK_DEVICE_LILYGO
+        // The charger cannot cut a system that a cable is feeding.
+        if (gpio.isUsbConnected()) {
+          RenderLock lock;
+          GUI.drawPopup(renderer, tr(STR_POWER_OFF_UNPLUG));
+          delay(2000);
+          requestUpdate();
+          break;
+        }
+        auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(
+            renderer, mappedInput, tr(STR_POWER_OFF), tr(STR_POWER_OFF_HINT), std::string{}, tr(STR_POWER_OFF));
+        if (!confirmation) {
+          LOG_ERR("SETTINGS", "OOM: ConfirmationActivity");
+          break;
+        }
+        startActivityForResult(std::move(confirmation), [](const ActivityResult& result) {
+          if (!result.isCancelled) requestPowerOff();
+        });
+#endif
+        break;
+      }
       case SettingAction::None:
         // Do nothing
         break;
