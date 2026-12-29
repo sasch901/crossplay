@@ -33,6 +33,9 @@ constexpr size_t kNodesCap = 16 * 1024;
 
 // Counters and times may lag; a message may not. Each paint is a visible blink.
 constexpr uint32_t kQuietRepaintMs = 30000;
+// The noise level always moves, so it repaints on its own slower beat.
+constexpr uint32_t kNoiseRepaintMs = 60000;
+constexpr uint32_t kSurveyMs = 1000;
 
 std::string localNow() {
   struct tm now = {};
@@ -105,6 +108,8 @@ void MeshActivity::startRadio() {
   problem_ = nullptr;
 #ifdef CROSSPLAY_MESH_PREVIEW
   listening_ = true;
+  std::snprintf(noise_, sizeof(noise_), "Noise -109 dBm, range -113 to -97");
+  std::snprintf(signals_, sizeof(signals_), "Signals 5, matching 4, damaged 1");
   // One bare frame per known node, so the node list shows signals and hops.
   const std::vector<mesh::Node> known = receiver_.nodes();
   for (size_t i = 0; i + 1 < known.size(); ++i) {
@@ -145,6 +150,7 @@ void MeshActivity::pollRadio() {
     problem_ = "The LoRa radio stopped answering.";
     requestUpdate();
   }
+  readSurvey();
   if (length == 0) return;
 
   mesh::Packet packet;
@@ -177,6 +183,26 @@ void MeshActivity::pollRadio() {
       file.write(line.data(), line.size()) != line.size()) {
     LOG_ERR("MESH", "could not save a message");
   }
+#endif
+}
+
+void MeshActivity::readSurvey() {
+#ifndef CROSSPLAY_MESH_PREVIEW
+  if (millis() - surveyedAtMs_ < kSurveyMs) return;
+  surveyedAtMs_ = millis();
+  const HalLora::Survey& survey = Lora.survey();
+  if (!survey.measured) return;
+  const uint32_t seen = survey.signals + survey.matching + survey.damaged;
+  RenderLock lock;
+  // The first reading shows at once: it says that the receiver measures.
+  if (noise_[0] == '\0') requestUpdate();
+  if (seen != signalsSeen_ || millis() - lastPaintMs_ >= kNoiseRepaintMs) stale_ = true;
+  signalsSeen_ = seen;
+  std::snprintf(noise_, sizeof(noise_), "Noise %d dBm, range %d to %d", survey.noiseDbm, survey.lowestDbm,
+                survey.highestDbm);
+  std::snprintf(signals_, sizeof(signals_), "Signals %u, matching %u, damaged %u",
+                static_cast<unsigned>(survey.signals), static_cast<unsigned>(survey.matching),
+                static_cast<unsigned>(survey.damaged));
 #endif
 }
 
@@ -275,6 +301,10 @@ void MeshActivity::render(RenderLock&&) {
   model.receiver = &receiver_;
   model.status = listening_ ? "Listening: LongFast, 869.525 MHz" : "Radio off";
   model.tally = tally;
+  if (listening_) {
+    model.noise = noise_;
+    model.signals = signals_;
+  }
   model.problem = problem_;
   model.today = today.c_str();
   model.nowMs = millis();

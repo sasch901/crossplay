@@ -98,10 +98,12 @@ fui::Rect chrome(toybox::Screen& screen, const Model& model, const bool nodes) {
   const fui::TextStyle small = plain(toybox::kSmallFont);
   const int16_t line = screen.target().lineHeight(small.font);
   int16_t y = static_cast<int16_t>(toybox::kBodyTop - toybox::kGutter);
-  screen.target().text(fui::makeRect(toybox::kMargin, y, width, line), model.status, small);
-  y = static_cast<int16_t>(y + line);
-  screen.target().text(fui::makeRect(toybox::kMargin, y, width, line), model.tally, small);
-  y = static_cast<int16_t>(y + line + kRowPad);
+  for (const char* text : {model.status, model.tally, model.noise, model.signals}) {
+    if (text[0] == '\0') continue;
+    screen.target().text(fui::makeRect(toybox::kMargin, y, width, line), text, small);
+    y = static_cast<int16_t>(y + line);
+  }
+  y = static_cast<int16_t>(y + kRowPad);
   rule(screen, y);
 
   const fui::Rect footer = fui::makeRect(

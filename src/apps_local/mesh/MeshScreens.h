@@ -30,6 +30,8 @@ struct Model {
   const mesh::Receiver* receiver = nullptr;
   const char* status = "";        // "Listening on LongFast, 869.525 MHz"
   const char* tally = "";         // "24 packets from 5 nodes"
+  const char* noise = "";         // "Noise -109 dBm, range -112 to -97"; blank until measured
+  const char* signals = "";       // "Signals 5, matching 2, damaged 1"
   const char* problem = nullptr;  // set when the radio is not listening
   const char* today = "";         // "2026-12-29", to leave the date off today's times
   uint32_t nowMs = 0;

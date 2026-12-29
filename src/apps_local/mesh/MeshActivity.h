@@ -40,6 +40,7 @@ class MeshActivity final : public Activity {
  private:
   void startRadio();
   void pollRadio();
+  void readSurvey();
   void loadCard();
   void show(bool nodes, int skip);
   void turnPage(bool older);
@@ -53,6 +54,10 @@ class MeshActivity final : public Activity {
   meshui::Page page_;
   bool stale_ = false;
   uint32_t lastPaintMs_ = 0;
+  char noise_[64] = "";
+  char signals_[80] = "";
+  uint32_t signalsSeen_ = 0;
+  uint32_t surveyedAtMs_ = 0;
   std::string lastHeard_;
 
   toybox::Interactions interactions_;
