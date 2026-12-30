@@ -48,6 +48,9 @@ class Activity {
 
   virtual bool skipLoopDelay() { return false; }
   virtual bool preventAutoSleep() { return false; }
+  // For an activity that keeps the device awake only to wait: the CPU may still
+  // slow down between inputs.
+  virtual bool idlesWhileAwake() { return false; }
   // Exclusive storage activities suspend global controls and normal activity
   // transitions so no filesystem code races a raw SD-card owner.
   virtual bool requiresExclusiveStorageLoop() const { return false; }

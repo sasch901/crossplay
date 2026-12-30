@@ -15,6 +15,10 @@
 #include <HalFrontlight.h>
 #endif
 
+#if FREEINK_DEVICE_LILYGO
+#include <BoardT5S3.h>
+#endif
+
 #if FREEINK_DEVICE_PICCO
 #include <driver/gpio.h>
 #endif
@@ -92,6 +96,7 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   // Neither has a switched rail: a floating light pin could leave the boost
   // converter on, and the touch controller would keep scanning.
   Frontlight.prepareForDeepSleep();
+  if (!BoardT5S3::prepareForDeepSleep()) LOG_ERR("PWR", "a supply rail could not be switched off for sleep");
   gpio.prepareForDeepSleep();
 #endif
 #ifdef ENABLE_SERIAL_LOG

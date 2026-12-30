@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 
 namespace powerprobe {
@@ -28,28 +29,49 @@ constexpr long kMinElapsedSeconds = 600;
 // than a fortnight on the shelf, and averaging over it would hide the floor.
 constexpr long kMaxElapsedSeconds = 14L * 24 * 3600;
 
+constexpr const char* kLastSleep = "/.crosspoint/lastsleep.txt";
+constexpr long kMinShownSeconds = 60;
+
+// The sleep in progress: when it began, the battery then, and how often the
+// device woke and went back by itself.
+struct Mark {
+  long epoch = 0;
+  unsigned socQ8 = 0;
+  unsigned millivolts = 0;
+  unsigned wakes = 0;
+};
+Mark lastMark;  // what afterBoot() found
+bool lastMarkValid = false;
+
+#if !defined(SIMULATOR)
+// The default constructor resolves the board's gauge. The simulator links its
+// own BatteryMonitor with no cell behind it, so there nothing is read.
+const BatteryMonitor& battery() {
+  static const BatteryMonitor instance;
+  return instance;
+}
+#endif
+
 bool readSoc(uint16_t& socQ8) {
 #if defined(SIMULATOR)
-  // The simulator links its own BatteryMonitor, which has neither this
-  // constructor nor readSocQ8 -- and there is no cell behind it to read. A
-  // laptop cannot measure a deep sleep it does not take, so the probe reports
-  // "no reading" there rather than being stubbed into inventing one: every
-  // caller already handles that answer, and a fabricated microamp figure is
-  // the one output of this file that would be worse than none.
   (void)socQ8;
   return false;
 #else
-  // A function-local static, the same shape HalPowerManager uses for its own
-  // reads: the default constructor resolves the board's gauge, and there is no
-  // singleton accessor on this class.
-  static const BatteryMonitor battery;
-  return battery.readSocQ8(socQ8);
+  return battery().readSocQ8(socQ8);
+#endif
+}
+
+unsigned readMillivolts() {
+#if defined(SIMULATOR)
+  return 0;
+#else
+  return battery().readMillivolts();
 #endif
 }
 
 }  // namespace
 
-void beforeSleep() {
+void beforeSleep(const bool resumed) {
   uint16_t socQ8 = 0;
   if (!readSoc(socQ8)) {
     // No reading means no measurement. Clear any stale mark so the next boot
@@ -57,8 +79,17 @@ void beforeSleep() {
     Storage.remove(kMark);
     return;
   }
+  Mark mark;
+  if (resumed && lastMarkValid) {
+    mark = lastMark;
+    ++mark.wakes;
+  } else {
+    mark.epoch = static_cast<long>(std::time(nullptr));
+    mark.socQ8 = socQ8;
+    mark.millivolts = readMillivolts();
+  }
   char line[64];
-  std::snprintf(line, sizeof(line), "%ld %u\n", static_cast<long>(std::time(nullptr)), static_cast<unsigned>(socQ8));
+  std::snprintf(line, sizeof(line), "%ld %u %u %u\n", mark.epoch, mark.socQ8, mark.millivolts, mark.wakes);
   if (!Storage.writeFile(kMark, String(line))) LOG_ERR("PWRPROBE", "could not stamp the mark");
 }
 
@@ -70,14 +101,27 @@ void afterBoot() {
   Storage.remove(kMark);  // one mark prices exactly one sleep, however it goes
   if (read == 0) return;
 
-  long thenEpoch = 0;
-  unsigned thenSocQ8 = 0;
-  if (std::sscanf(buf, "%ld %u", &thenEpoch, &thenSocQ8) != 2) return;
+  // The first two are all that older marks carry.
+  if (std::sscanf(buf, "%ld %u %u %u", &lastMark.epoch, &lastMark.socQ8, &lastMark.millivolts, &lastMark.wakes) < 2) {
+    return;
+  }
+  lastMarkValid = true;
+  const unsigned thenSocQ8 = lastMark.socQ8;
 
   uint16_t nowSocQ8 = 0;
   if (!readSoc(nowSocQ8)) return;
 
-  const long elapsed = static_cast<long>(std::time(nullptr)) - thenEpoch;
+  const long elapsed = static_cast<long>(std::time(nullptr)) - lastMark.epoch;
+  if (elapsed >= kMinShownSeconds && elapsed <= kMaxElapsedSeconds) {
+    char text[128];
+    const int used =
+        std::snprintf(text, sizeof(text), "%ldh%02ld, %u%% to %u%%\n%u to %u mV", elapsed / 3600, elapsed / 60 % 60,
+                      thenSocQ8 >> 8, static_cast<unsigned>(nowSocQ8 >> 8), lastMark.millivolts, readMillivolts());
+    if (lastMark.wakes > 0) {
+      std::snprintf(text + used, sizeof(text) - static_cast<size_t>(used), ", woke %ux", lastMark.wakes);
+    }
+    if (!Storage.writeFile(kLastSleep, String(text))) LOG_ERR("PWRPROBE", "could not save the last sleep");
+  }
   if (elapsed < kMinElapsedSeconds || elapsed > kMaxElapsedSeconds) return;
 
   // Charging, or a gauge that re-modelled upward, gives a negative drop. That
@@ -101,6 +145,36 @@ void afterBoot() {
 
   HalFile file;
   if (Storage.openFileForAppend("PWRPROBE", kLog, file)) file.print(line);
+}
+
+std::string batteryText() {
+#if defined(SIMULATOR)
+  return "-";
+#else
+  uint16_t socQ8 = 0;
+  if (!readSoc(socQ8)) return "-";
+  char text[48];
+  int used = std::snprintf(text, sizeof(text), "%u%%, %u mV", static_cast<unsigned>(socQ8 >> 8), readMillivolts());
+  int16_t milliamps = 0;
+  if (battery().readMilliamps(milliamps)) {
+    used += std::snprintf(text + used, sizeof(text) - static_cast<size_t>(used), ", %d mA", milliamps);
+  }
+  if (BatteryMonitor::gaugeWasReset()) {
+    std::snprintf(text + used, sizeof(text) - static_cast<size_t>(used), ", gauge reset");
+  }
+  return text;
+#endif
+}
+
+void lastSleepText(std::string& charge, std::string& volts) {
+  charge = volts = "-";
+  char text[128] = {0};
+  if (!Storage.exists(kLastSleep) || Storage.readFileToBuffer(kLastSleep, text, sizeof(text) - 1) == 0) return;
+  char* const newline = std::strchr(text, '\n');
+  if (!newline) return;
+  *newline = '\0';
+  charge = text;
+  volts = newline + 1;
 }
 
 }  // namespace powerprobe

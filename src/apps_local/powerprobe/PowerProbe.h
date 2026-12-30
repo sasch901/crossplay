@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 // Measures what a deep sleep actually costs, using the only instrument this
 // board has that keeps counting while the SoC is dead: the fuel gauge.
@@ -50,10 +51,19 @@ inline int64_t microampsFrom(const int32_t dropQ8, const int32_t elapsedSeconds,
 
 // Stamps {epoch, socQ8} on the card so the next boot can price the sleep.
 // Called on the way into deep sleep, after the sleep screen is painted.
-void beforeSleep();
+//
+// `resumed` is for a boot that goes straight back to sleep: the wake is counted
+// and the sleep it interrupted stays one sleep in lastSleepText().
+void beforeSleep(bool resumed = false);
 
 // Reads what beforeSleep() left, appends one line to the log and clears the
 // mark. A mark with no plausible elapsed time is discarded rather than logged.
 void afterBoot();
+
+// For About, in its fixed English: "57%, 3870 mV, -45 mA", and for the last
+// sleep of a minute or more "1h58, 60% to 57%" and "3920 to 3870 mV". All "-"
+// when there is nothing to say.
+std::string batteryText();
+void lastSleepText(std::string& charge, std::string& volts);
 
 }  // namespace powerprobe

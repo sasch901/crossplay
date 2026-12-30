@@ -47,6 +47,13 @@ class HalClock {
   // Returns false if RTC is not available.
   bool formatTime(char* buf, size_t bufSize, bool use12Hour = false) const;
 
+  // Writes a UTC epoch to the RTC. Returns false if the RTC refused it.
+  bool setUtc(time_t utc);
+
+  // The user's own setting, in the configured timezone: sets the RTC and the
+  // system clock.
+  bool setLocal(struct tm local);
+
   // Sync the RTC from an NTP server. Requires WiFi to be connected.
   // Blocks for up to ~5s while waiting for SNTP response.
   // Returns true if the RTC was successfully updated.

@@ -690,7 +690,7 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false, [[maybe_u
 
   halTiltSensor.deepSleep();
   display.deepSleep();
-  powerprobe::beforeSleep();
+  powerprobe::beforeSleep(/*resumed=*/unattended);
   Storage.prepareForDeepSleep();
 #if FREEINK_DEVICE_LILYGO
   if (powerOff) {
@@ -1014,13 +1014,13 @@ void setup() {
       if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
-        powerprobe::beforeSleep();
+        powerprobe::beforeSleep(/*resumed=*/true);
         Storage.prepareForDeepSleep();
         startDeepSleepArmed(resleepTimerMicros());
       }
       if (!eegoWakeHeld && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP) {
         LOG_DBG("MAIN", "Power-button wake released before %lu ms, sleeping", EEGO_WAKE_HOLD_MS);
-        powerprobe::beforeSleep();
+        powerprobe::beforeSleep(/*resumed=*/true);
         Storage.prepareForDeepSleep();
         // Every way back into sleep carries Live's alarm (card #620).
         startDeepSleepArmed(resleepTimerMicros());
@@ -1052,7 +1052,7 @@ void setup() {
       // Nothing new. Straight back down, with Live's own number when it has one
       // so the next wake lands when the service asked for it rather than on the
       // probe's fixed interval.
-      powerprobe::beforeSleep();
+      powerprobe::beforeSleep(/*resumed=*/true);
       Storage.prepareForDeepSleep();
       startDeepSleepArmed(nextWake > 0 ? static_cast<uint64_t>(nextWake) * 1000000ULL : kTimerWakeMicros);
       break;
@@ -1082,7 +1082,7 @@ void setup() {
       // the device in a USB-replug boot loop (or sleep right after a flash).
       break;
 #else
-      powerprobe::beforeSleep();
+      powerprobe::beforeSleep(/*resumed=*/true);
       Storage.prepareForDeepSleep();
       startDeepSleepArmed(resleepTimerMicros());
       break;
@@ -1439,8 +1439,9 @@ void loop() {
   if (userInput) lastInputTime = millis();
   idleDisplayWhileAwake();
   if (userInput || activityManager.preventAutoSleep()) {
-    lastActivityTime = millis();         // Reset inactivity timer
-    powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
+    lastActivityTime = millis();  // Reset inactivity timer
+    // Restore normal CPU frequency on user activity
+    if (userInput || !activityManager.idlesWhileAwake()) powerManager.setPowerSaving(false);
   }
 
   static bool screenshotButtonsReleased = true;
@@ -1570,6 +1571,26 @@ void loop() {
     }
   }
 
+  // A time fetched over Wi-Fi goes into the clock chip here: the SNTP callback
+  // runs on the network task, which stays off the I2C bus.
+  if (halClock.isAvailable() && trustedtime::takeSynced() && halClock.setUtc(time(nullptr)) &&
+      !SETTINGS.clockHasBeenSynced) {
+    SETTINGS.clockHasBeenSynced = 1;
+    SETTINGS.saveToFile();
+  }
+
+  // The header clock on Home follows the minute; every other screen shows the
+  // time of its last paint.
+  if (SETTINGS.clockShowInHeader && activityManager.isForegroundHomeShown()) {
+    static uint8_t shownMinute = 0xFF;
+    uint8_t hour = 0;
+    uint8_t minute = 0;
+    if (halClock.getTime(hour, minute) && minute != shownMinute) {
+      if (shownMinute != 0xFF) activityManager.requestUpdate();
+      shownMinute = minute;
+    }
+  }
+
   const unsigned long activityStartTime = millis();
   activityManager.loop();
   const unsigned long activityDuration = millis() - activityStartTime;
@@ -1607,7 +1628,8 @@ void loop() {
     powerManager.setPowerSaving(false);  // Make sure we're at full performance when skipLoopDelay is requested
     yield();                             // Give FreeRTOS a chance to run tasks, but return immediately
   } else {
-    if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
+    const unsigned long idleSince = activityManager.idlesWhileAwake() ? lastInputTime : lastActivityTime;
+    if (millis() - idleSince >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
       // Sleep in short slices and wake the poll as soon as a button contact closes.

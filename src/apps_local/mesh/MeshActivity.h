@@ -36,6 +36,7 @@ class MeshActivity final : public Activity {
   void render(RenderLock&&) override;
   // The radio only listens while the device is awake.
   bool preventAutoSleep() override { return listening_; }
+  bool idlesWhileAwake() override { return true; }
 
  private:
   void startRadio();

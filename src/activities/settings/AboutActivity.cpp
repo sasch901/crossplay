@@ -14,6 +14,7 @@
 
 #include "MappedInputManager.h"
 #include "activities/RenderLock.h"
+#include "apps_local/powerprobe/PowerProbe.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -22,6 +23,9 @@ namespace {
 enum MenuItem {
   ITEM_DEVICE = 0,
   ITEM_FIRMWARE,
+  ITEM_BATTERY,
+  ITEM_LAST_STANDBY,
+  ITEM_STANDBY_VOLTAGE,
   ITEM_CHIP,
   ITEM_FLASH,
   ITEM_SD_SIZE,
@@ -43,20 +47,9 @@ enum MenuItem {
 // these screenshots across every device language, so the labels must be
 // identical on every unit.
 const char* const menuNames[AboutActivity::ITEM_COUNT] = {
-    "Device",
-    "Firmware",
-    "Chip",
-    "Flash",
-    "SD Size",
-    "SD Used",
-    "SD Free",
-    "Display Controller",
-    "Resolution",
-    "Touch",
-    "Frontlight",
-    "RTC",
-    "Tilt Sensor (IMU)",
-    "MAC Address",
+    "Device", "Firmware",   "Battery", "Last Standby",      "Standby Voltage",    "Chip",
+    "Flash",  "SD Size",    "SD Used", "SD Free",           "Display Controller", "Resolution",
+    "Touch",  "Frontlight", "RTC",     "Tilt Sensor (IMU)", "MAC Address",
 #if FREEINK_DEVICE_EEGO_A4
     "UID",
 #endif
@@ -150,6 +143,8 @@ void AboutActivity::onEnter() {
   }
 #endif
   rowValues_[ITEM_FIRMWARE] = CROSSPOINT_VERSION;
+  rowValues_[ITEM_BATTERY] = powerprobe::batteryText();
+  powerprobe::lastSleepText(rowValues_[ITEM_LAST_STANDBY], rowValues_[ITEM_STANDBY_VOLTAGE]);
   snprintf(buf, sizeof(buf), "%s rev %u", ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()));
   rowValues_[ITEM_CHIP] = buf;
   snprintf(buf, sizeof(buf), "%u MB", static_cast<unsigned>(ESP.getFlashChipSize() / (1024u * 1024u)));

@@ -564,6 +564,18 @@ def main(env):
         marker="setTimezone",
     )
 
+    # Setting the clock by hand or from SNTP: the simulator shows the host's
+    # clock, so it accepts the time and keeps showing the host's.
+    patch(
+        src / "HalClock.h",
+        "  bool syncFromNTP();",
+        "  bool setUtc(time_t) { return _available; }\n"
+        "  bool setLocal(struct tm) { return _available; }\n"
+        "  bool syncFromNTP();",
+        "HalClock::setUtc/setLocal",
+        marker="setLocal",
+    )
+
     # ...and three ESP.* accessors the simulator's ESPMock does not have.
     # ESPMock carries the heap family (getFreeHeap and friends) and nothing
     # about the chip, because until this screen existed nothing sim-compiled

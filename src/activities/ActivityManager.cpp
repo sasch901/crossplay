@@ -528,6 +528,8 @@ void ActivityManager::popActivity() {
   pendingAction = PendingAction::Pop;
 }
 
+bool ActivityManager::idlesWhileAwake() const { return currentActivity && currentActivity->idlesWhileAwake(); }
+
 bool ActivityManager::preventAutoSleep() const { return currentActivity && currentActivity->preventAutoSleep(); }
 
 const char* ActivityManager::currentActivityName() const {
